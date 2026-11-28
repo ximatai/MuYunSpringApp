@@ -41,15 +41,16 @@ export async function changeOwnPassword(
     { currentPassword, newPassword },
     session.token,
   );
-  clearAuthSession();
 }
 
 export async function signOut(session?: AuthSession) {
   if (session) await authClient.logout(session.token);
 }
 
-export function clearAuthSession() {
-  localStorage.removeItem(tokenKey);
+export function clearAuthSession(token: string) {
+  if (localStorage.getItem(tokenKey) === token) {
+    localStorage.removeItem(tokenKey);
+  }
 }
 
 export function authErrorMessage(cause: unknown) {

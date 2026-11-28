@@ -62,8 +62,10 @@ public class TodoItemService extends TenantActiveScopedService<TodoItem>
 @RestController
 @PlatformStaticModule(application = TodoApplication.class,
         alias = TodoItemService.MODULE_ALIAS, title = "待办")
-@PlatformMenu(parent = "app.menu.todo.business", title = "待办事项", route = "/app/todo")
-@PlatformMenu(parent = "app.menu.todo.business", title = "待办管理", order = 20)
+@PlatformMenu(id = "app.menu.todo.board", parent = "app.menu.todo.business",
+        title = "待办事项", route = "/app/todo")
+@PlatformMenu(id = "platform.menu.module.demo.todo_item", parent = "app.menu.todo.business",
+        title = "待办管理", order = 20)
 @StaticModuleOpenApi
 @RequestMapping("/" + TodoItemService.MODULE_ALIAS)
 public class TodoItemWebController extends StaticModuleWebControllerAdapter<TodoItemService>
@@ -138,13 +140,13 @@ muyun:
 ```bash
 ./gradlew test \
   -PmuyunRepository=/path/to/muyun-consumer-repo \
-  -PmuyunSpringVersion=0.26.41-SNAPSHOT
+  -PmuyunSpringVersion=0.26.42-SNAPSHOT
 ```
 
 前端临时联调本地 tarball 时使用：
 
 ```bash
-npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.41-SNAPSHOT.tgz
+npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.42-SNAPSHOT.tgz
 ```
 
 完整的新增领域、运行配置、框架升级和验证步骤见[开发指南](docs/DEVELOPMENT.md)与[验证说明](docs/VERIFY.md)。需要判断平台已有能力和接入入口时，查看[平台能力索引](docs/PLATFORM_CAPABILITIES.md)。

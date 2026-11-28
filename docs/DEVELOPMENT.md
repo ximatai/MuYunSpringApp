@@ -120,14 +120,14 @@ dependencies {
 
 前端业务地址由 SPA 提供，API 统一挂载在 `/api`。部署时将 `/api/**` 转发给 Spring Boot 并保留前缀，其余前端路由回退到 `index.html`。开发环境由 Vite 转发，`MUYUN_APP_BACKEND_URL` 填后端源地址，例如 `http://127.0.0.1:8081`。从旧版升级时同步更新外部 API 调用方和反向代理路径。
 
-已部署实例从 `0.26.5` 升级到 `0.26.40` 前，应备份数据库，按平台各版本的兼容性说明在副本上核对 schema 迁移。已有工作流定义、IAM 表结构和自定义登录锁定策略时，应核对对应版本的迁移步骤。若旧待办存在空 `tenant_id`，按确认的业务归属单独迁移这些记录。 [MuYunSpring 变更记录](https://github.com/ximatai/MuYunSpring/blob/v0.26.40/docs/CHANGELOG.md)
+已部署实例从 `0.26.5` 升级到 `0.26.41` 前，应备份数据库，按平台各版本的兼容性说明在副本上核对 schema 迁移。已有工作流定义、IAM 表结构和自定义登录锁定策略时，应核对对应版本的迁移步骤。若旧待办存在空 `tenant_id`，按确认的业务归属单独迁移这些记录。 [MuYunSpring 变更记录](https://github.com/ximatai/MuYunSpring/blob/v0.26.41/docs/CHANGELOG.md)
 
 联调尚未发布的后端框架构件时，不修改构建脚本，只在命令中传入本地消费者仓库和该仓库中实际存在的版本：
 
 ```bash
 ./gradlew test \
   -PmuyunRepository=/path/to/muyun-consumer-repo \
-  -PmuyunSpringVersion=0.26.41-SNAPSHOT
+  -PmuyunSpringVersion=0.26.42-SNAPSHOT
 ```
 
 本机持续联调未发布的前端平台包时，优先链接框架生成包：它只消费公开 `exports`、声明文件和样式，不走 npm 正式发布。框架重新打包会替换生成包目录，因此启动或重启 App 时使用 `dev:linked` 强制刷新 Vite 的依赖缓存。
@@ -146,7 +146,7 @@ npm run dev:linked
 交付前或需要确认干净安装时，再由框架构建 tarball 并在 App 中覆盖安装；该命令不修改 `package.json` 或锁文件：
 
 ```bash
-npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.41-SNAPSHOT.tgz
+npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.42-SNAPSHOT.tgz
 ```
 
 ## 6. 提交前验证

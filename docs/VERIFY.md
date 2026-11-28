@@ -37,7 +37,7 @@ MUYUN_APP_DEMO_ADMIN_PASSWORD="$MUYUN_APP_DEMO_ADMIN_PASSWORD" node scripts/inst
 unset MUYUN_APP_DEMO_ADMIN_PASSWORD
 ```
 
-使用其他本地端口时，将 `MUYUN_APP_DEMO_ORIGIN` 指向前端地址。每个空白环境执行一次。脚本发布动态模块元数据和标准管理页，创建平台管理菜单并启用审批能力。配置落在当前数据库，初始化不包含业务记录和流程定义。
+使用其他本地端口时，将 `MUYUN_APP_DEMO_ORIGIN` 指向前端地址。脚本发布动态模块元数据和标准管理页，启用审批能力，最后创建平台管理菜单。安装中断后可在同一环境重跑，脚本会核对并复用已完成的步骤。遇到同名自建模块、旧版脚本创建的模块或已调整的示例配置时，脚本会停止，请在管理台核对现有配置。配置落在当前数据库，初始安装不创建业务记录和流程定义。
 
 刷新工作台，打开「Todo 示例 → 待办业务 → 待办跟进」。选择一个已启用的租户，新增跟进并引用该租户已有的待办，保存后确认回显待办标题。切换租户检查数据与引用候选。如需向租户用户交付这个可选菜单，在该租户的菜单方案中加入 `demo.todo_followup` 入口并授权对应的业务动作。
 
@@ -53,4 +53,4 @@ npm exec -- playwright install chromium
 npm run smoke
 ```
 
-可用 `MUYUN_APP_SMOKE_ORIGIN` 设置前端地址，或用 `MUYUN_APP_SMOKE_INITIAL_PASSWORD` 指定测试数据库的初始密码。测试覆盖两种身份的首次改密、待办双入口、直达和刷新、租户隔离、动态引用、真实审批、标准退出以及会话失效。
+可用 `MUYUN_APP_SMOKE_ORIGIN` 设置前端地址，或用 `MUYUN_APP_SMOKE_INITIAL_PASSWORD` 指定测试数据库的初始密码。测试覆盖两种身份的首次改密、待办双入口、直达和刷新、租户隔离、动态引用、按 OpenAPI 生成的地址调用静态和动态模块、真实审批、标准退出，以及旧标签页会话失效时保留另一标签页的新会话。

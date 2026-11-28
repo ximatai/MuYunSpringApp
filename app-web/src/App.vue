@@ -50,7 +50,7 @@ const http = computed(() =>
     token: session.value?.token,
     onAuthenticationRequired: (cause, token) => {
       if (!token || token !== session.value?.token) return false;
-      clearLocalSession();
+      clearLocalSession(token);
       error.value = authErrorMessage(cause);
       return true;
     },
@@ -130,17 +130,19 @@ async function loadWorkbench() {
       activeTabKey: firstTab?.key,
     };
   } catch (cause) {
+    if (session.value?.token !== token) return;
     if (isPasswordChangeRequired(cause)) {
       passwordChangeRequired.value = true;
       return;
     }
-    if (isAuthenticationFailure(cause)) clearLocalSession();
+    if (isAuthenticationFailure(cause)) clearLocalSession(token);
     throw cause;
   }
 }
 
-function clearLocalSession() {
-  clearAuthSession();
+function clearLocalSession(token: string) {
+  clearAuthSession(token);
+  if (session.value?.token !== token) return;
   session.value = undefined;
   startup.value = undefined;
   passwordChangeRequired.value = false;
@@ -151,7 +153,8 @@ function clearLocalSession() {
 
 async function logout() {
   const current = session.value;
-  clearLocalSession();
+  if (!current) return;
+  clearLocalSession(current.token);
   try {
     await signOut(current);
   } catch {
@@ -164,7 +167,7 @@ async function completePasswordChange() {
   if (!current) return;
   await run(async () => {
     await changeOwnPassword(current, currentPassword.value, newPassword.value);
-    clearLocalSession();
+    clearLocalSession(current.token);
   });
 }
 

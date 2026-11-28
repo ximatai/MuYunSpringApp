@@ -176,9 +176,53 @@ async function publishApproval(adminToken, assigneeId) {
   });
 }
 
+async function queryFromOpenApi(moduleAlias, token) {
+  const headers = scope(member.tenantId);
+  const document = await request(`/${moduleAlias}/openapi`, { token, headers });
+  assert.equal(document.openapi, "3.1.1");
+  assert.equal(document.servers[0].url, "/api");
+  const operationPath = `/${moduleAlias}/query`;
+  assert.ok(document.paths[operationPath]?.post);
+  const server = new URL(document.servers[0].url, origin);
+  const response = await fetch(server.href.replace(/\/$/, "") + operationPath, {
+    method: "POST",
+    headers: {
+      ...headers,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(response.status, 200, `OpenAPI query for ${moduleAlias}`);
+  return response.json();
+}
+
+async function installWithInterruptedResponse(token) {
+  const fetchResponse = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    const response = await fetchResponse(url, options);
+    if (
+      response.ok &&
+      new URL(url).pathname.endsWith("/metadata-model/change-set-apply")
+    ) {
+      throw new Error("Installed metadata response was lost");
+    }
+    return response;
+  };
+  try {
+    await assert.rejects(installTodoFollowup(origin, token), {
+      message: "Installed metadata response was lost",
+    });
+  } finally {
+    globalThis.fetch = fetchResponse;
+  }
+  await installTodoFollowup(origin, token);
+}
+
 const browser = await chromium.launch();
 const admin = await browser.newPage();
-const reviewer = await browser.newPage();
+const reviewerContext = await browser.newContext();
+const reviewer = await reviewerContext.newPage();
 const pageErrors = [];
 for (const page of [admin, reviewer])
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -186,7 +230,7 @@ for (const page of [admin, reviewer])
 try {
   await signIn(admin, "/", "admin", adminPassword, undefined, initialPassword);
   const adminToken = await tokenOf(admin);
-  await installTodoFollowup(origin, adminToken);
+  await installWithInterruptedResponse(adminToken);
   await setupTenantAccounts(adminToken);
 
   await openTodoMenu(admin, "待办事项");
@@ -213,13 +257,9 @@ try {
 
   const postAsAdmin = (path, data, tenantId = member.tenantId) =>
     request(path, { token: adminToken, data, headers: scope(tenantId) });
-  const todos = await postAsAdmin("/demo.todo_item/query", {});
+  const todos = await queryFromOpenApi("demo.todo_item", adminToken);
   const todo = todos.records.find((item) => item.title === title);
   assert.equal(todo.completed, true);
-  const openapi = await request("/demo.todo_item/openapi", {
-    token: adminToken,
-  });
-  assert.equal(openapi.openapi, "3.1.1");
 
   const followupTitle = "Follow-up for real approval";
   const followup = await postAsAdmin("/demo.todo_followup/insert", {
@@ -228,7 +268,7 @@ try {
   });
   assert.equal(followup.values.todoIdTitle, title);
   assert.equal(
-    (await postAsAdmin("/demo.todo_followup/query", {})).records[0].id,
+    (await queryFromOpenApi("demo.todo_followup", adminToken)).records[0].id,
     followup.id,
   );
   assert.equal(
@@ -310,10 +350,34 @@ try {
     /403 .*demo\.todo_item/,
   );
 
+  await reviewer.goto(origin + "/app/todo");
+  const staleBoard = reviewer.locator(".todo-board");
+  await staleBoard.getByText(title, { exact: true }).waitFor();
   await request("/iam.auth/logout", { token: reviewerToken, method: "POST" });
-  await reviewer.reload();
+
+  const replacement = await reviewerContext.newPage();
+  replacement.on("pageerror", (error) => pageErrors.push(error.message));
+  await signIn(
+    replacement,
+    "/app/todo",
+    member.username,
+    member.password,
+    member.tenantId,
+  );
+  const replacementToken = await tokenOf(replacement);
+  assert.ok(replacementToken && replacementToken !== reviewerToken);
+  await staleBoard.getByPlaceholder("添加一项待办").fill("Expired session");
+  await staleBoard.locator("button[type=submit]").click();
   await reviewer.getByPlaceholder("密码", { exact: true }).waitFor();
-  assert.equal(await tokenOf(reviewer), null);
+  assert.equal(await tokenOf(replacement), replacementToken);
+
+  await request("/iam.auth/logout", {
+    token: replacementToken,
+    method: "POST",
+  });
+  await replacement.reload();
+  await replacement.getByPlaceholder("密码", { exact: true }).waitFor();
+  assert.equal(await tokenOf(replacement), null);
   await admin.getByRole("button", { name: "账号菜单：admin" }).click();
   const logoutResponse = admin.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/iam.auth/logout",
@@ -329,7 +393,7 @@ try {
 
   assert.deepEqual(pageErrors, []);
   console.log(
-    "通过：首次改密、待办双入口、刷新、租户隔离、动态引用、审批详情与办理、会话失效。",
+    "通过：首次改密、待办双入口、刷新、租户隔离、动态引用、OpenAPI 实际地址、审批详情与办理、跨标签页会话失效。",
   );
 } catch (error) {
   for (const page of [admin, reviewer]) {
