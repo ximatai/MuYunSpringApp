@@ -1,0 +1,8 @@
+server:
+  servlet:
+    context-path: /api
+
+spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2

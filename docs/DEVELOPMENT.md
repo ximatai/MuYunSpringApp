@@ -81,9 +81,9 @@ dependencies {
 }
 ```
 
-标准业务对象使用 `WebSupport`、`CrudWeb` 和 `@PlatformStaticModule` 声明投影；真正独立的 HTTP 接口也位于此模块。Controller 负责请求和响应语义，调用 `OrderService` 完成业务操作。
+标准业务对象使用 `StaticModuleWebControllerAdapter`、`CrudWeb` 和 `@PlatformStaticModule` 声明投影；真正独立的 HTTP 接口也位于此模块。Controller 负责请求和响应语义，调用 `OrderService` 完成业务操作。
 
-如果模块要进入平台标准管理页，Controller 还必须实现 `StaticModuleUiContributor` 并返回 `ModuleUiDefinition`，至少声明列表与表单字段。该声明是字段暴露策略：它决定业务字段的顺序、标签、必填和控件类型；不要期待平台根据 Java 实体自动把所有字段投射到 UI，也不要在 App 前端重复实现列表或详情抽屉。
+如果模块要进入平台标准管理页，Controller 还必须实现 `StaticModuleUiContributor` 并返回 `ModuleUiDefinition`，用 `PageTemplates.listDetailCard` 声明标准列表与详情编辑字段。该声明是字段暴露策略：它决定业务字段的顺序、标签、必填和控件类型；不要期待平台根据 Java 实体自动把所有字段投射到 UI，也不要在 App 前端重复实现列表或详情抽屉。
 
 ### 3.4 由应用宿主组合
 
@@ -99,7 +99,7 @@ dependencies {
 
 ### 3.5 增加 App 前端模块（需要自定义体验时）
 
-如果订单需要 App 自定义页面，在 `app-web/src/modules/orders/` 放置订单页面、请求 client 和 `index.ts`。`index.ts` 只声明菜单 route 与页面组件，再把它加入 `app-web/src/modules/index.ts` 的注册表。应用壳会为已注册模块提供当前用户、页签与平台工作台上下文；不要在 `App.vue` 中为订单增加路由判断或业务请求。
+如果订单需要 App 自定义页面，在 `app-web/src/modules/orders/` 放置订单页面、请求 client 和 `index.ts`。`index.ts` 声明页面标识、模块别名、直达路由和页面组件，再把它加入 `app-web/src/modules/index.ts` 的注册表。应用壳会为已注册模块提供当前用户、页签与平台工作台上下文；不要在 `App.vue` 中为订单增加路由判断或业务请求。
 
 ## 4. 选择静态或动态对象
 
@@ -116,12 +116,18 @@ dependencies {
 - `springBootVersion` 与 `springDependencyManagementVersion`：应用构建工具版本。
 - `appVersion`：本应用自身版本。
 
-默认从 Maven Central 和 npm 获取框架依赖。联调尚未发布的后端框架构件时，不修改构建脚本，只在命令中传入本地消费者仓库和该仓库中实际存在的版本：
+默认从 Maven Central 和 npm 获取框架依赖。应用宿主的 `application.yml` 将 HTTP JSON 转换器设为 Jackson 2，以使用平台的枚举、动态记录及业务内容序列化契约。
+
+前端业务地址由 SPA 提供，API 统一挂载在 `/api`。部署时将 `/api/**` 转发给 Spring Boot 并保留前缀，其余前端路由回退到 `index.html`。开发环境由 Vite 转发，`MUYUN_APP_BACKEND_URL` 填后端源地址，例如 `http://127.0.0.1:8081`。从旧版升级时同步更新外部 API 调用方和反向代理路径。
+
+已部署实例从 `0.26.5` 升级到 `0.26.40` 前，应备份数据库，按平台各版本的兼容性说明在副本上核对 schema 迁移。已有工作流定义、IAM 表结构和自定义登录锁定策略时，应核对对应版本的迁移步骤。若旧待办存在空 `tenant_id`，按确认的业务归属单独迁移这些记录。 [MuYunSpring 变更记录](https://github.com/ximatai/MuYunSpring/blob/v0.26.40/docs/CHANGELOG.md)
+
+联调尚未发布的后端框架构件时，不修改构建脚本，只在命令中传入本地消费者仓库和该仓库中实际存在的版本：
 
 ```bash
 ./gradlew test \
   -PmuyunRepository=/path/to/muyun-consumer-repo \
-  -PmuyunSpringVersion=0.26.5-SNAPSHOT
+  -PmuyunSpringVersion=0.26.41-SNAPSHOT
 ```
 
 本机持续联调未发布的前端平台包时，优先链接框架生成包：它只消费公开 `exports`、声明文件和样式，不走 npm 正式发布。框架重新打包会替换生成包目录，因此启动或重启 App 时使用 `dev:linked` 强制刷新 Vite 的依赖缓存。
@@ -140,7 +146,7 @@ npm run dev:linked
 交付前或需要确认干净安装时，再由框架构建 tarball 并在 App 中覆盖安装；该命令不修改 `package.json` 或锁文件：
 
 ```bash
-npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.5.tgz
+npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.41-SNAPSHOT.tgz
 ```
 
 ## 6. 提交前验证

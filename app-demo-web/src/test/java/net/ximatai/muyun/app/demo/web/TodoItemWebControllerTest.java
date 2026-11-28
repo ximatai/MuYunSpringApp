@@ -2,6 +2,8 @@ package net.ximatai.muyun.app.demo.web;
 
 import net.ximatai.muyun.app.demo.TodoItemService;
 import net.ximatai.muyun.spring.platform.module.PlatformStaticModule;
+import net.ximatai.muyun.spring.platform.web.ListDetailCardPageDefinition;
+import net.ximatai.muyun.spring.platform.web.ModuleUiDefinition;
 import net.ximatai.muyun.spring.platform.web.PlatformMenu;
 import net.ximatai.muyun.spring.platform.web.StaticModuleOpenApi;
 import net.ximatai.muyun.spring.platform.web.StaticModuleUiContributor;
@@ -19,16 +21,21 @@ class TodoItemWebControllerTest {
         assertThat(module.alias()).isEqualTo(TodoItemService.MODULE_ALIAS);
         assertThat(mapping.value()).containsExactly("/demo.todo_item");
         assertThat(TodoItemWebController.class).hasAnnotation(StaticModuleOpenApi.class);
-        assertThat(TodoItemWebController.class.getAnnotation(PlatformMenu.class).parent())
-                .isEqualTo("app.menu.todo.business");
+        PlatformMenu[] menus = TodoItemWebController.class.getAnnotationsByType(PlatformMenu.class);
+        assertThat(menus).hasSize(2).allSatisfy(menu -> assertThat(menu.parent()).isEqualTo("app.menu.todo.business"));
+        assertThat(menus).filteredOn(menu -> menu.id().equals("app.menu.todo.board"))
+                .singleElement().satisfies(menu -> assertThat(menu.route()).isEqualTo("/app/todo"));
+        assertThat(menus).filteredOn(menu -> menu.id().equals("platform.menu.module.demo.todo_item"))
+                .singleElement().satisfies(menu -> assertThat(menu.entryParamsJson()).isBlank());
         assertThat(TodoItemWebController.class).isAssignableTo(StaticModuleUiContributor.class);
 
-        StaticModuleUiContributor contributor = new TodoItemWebController();
-        assertThat(contributor.moduleUiDefinition().moduleAlias()).isEqualTo(TodoItemService.MODULE_ALIAS);
-        assertThat(contributor.moduleUiDefinition().views())
-                .anySatisfy(view -> assertThat(view.fields()).extracting(field -> field.fieldRef().fieldName())
-                        .containsExactly("title", "completed"))
-                .anySatisfy(view -> assertThat(view.fields()).extracting(field -> field.fieldRef().fieldName())
-                        .containsExactly("title", "completed"));
+        ModuleUiDefinition definition = new TodoItemWebController().moduleUiDefinition();
+        assertThat(definition.moduleAlias()).isEqualTo(TodoItemService.MODULE_ALIAS);
+        assertThat(definition.page()).isInstanceOfSatisfying(ListDetailCardPageDefinition.class, page -> {
+            assertThat(page.list().list().fields()).extracting(field -> field.fieldRef().fieldName())
+                    .containsExactly("title", "completed");
+            assertThat(page.detail().editor().fields()).extracting(field -> field.fieldRef().fieldName())
+                    .containsExactly("title", "completed");
+        });
     }
 }

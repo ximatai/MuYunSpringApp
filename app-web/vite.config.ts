@@ -18,9 +18,7 @@ export default defineConfig(({ mode }) => {
       port: webPort,
       strictPort: true,
       proxy: {
-        '/iam.': backendUrl,
-        '/demo.todo_item': backendUrl,
-        '/platform.': backendUrl,
+        '/api': { target: backendUrl, ws: true },
       },
     },
   };

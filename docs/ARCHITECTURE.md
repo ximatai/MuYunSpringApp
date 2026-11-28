@@ -29,7 +29,7 @@ app-boot → app-<domain>-web → app-<domain> → MuYunSpring BOM / Starter
 
 ### Web 模块
 
-Web 模块负责把领域 Service 交付为 HTTP 契约。标准业务对象优先使用 `WebSupport`、`CrudWeb` 和 `@PlatformStaticModule` 接入平台提供的 CRUD、权限、租户、审计与生命周期链路。
+Web 模块负责把领域 Service 交付为 HTTP 契约。标准业务对象优先使用 `StaticModuleWebControllerAdapter`、`CrudWeb` 和 `@PlatformStaticModule` 接入平台提供的 CRUD、权限、租户、审计与生命周期链路。
 
 真正独立的业务接口也可以在这里声明；其业务读写仍应回到领域 Service，而不是在 Controller 中重复实现数据访问和业务规则。
 
@@ -49,10 +49,10 @@ Web 模块负责把领域 Service 交付为 HTTP 契约。标准业务对象优�
 App.vue                  应用壳、登录与平台工作台编排
 app/auth/                App 级认证会话适配
 modules/<domain>/        一个业务域的页面、请求 client 与模块声明
-modules/index.ts         App 业务模块注册表；按菜单 route 解析页面
+modules/index.ts         App 业务模块注册表；按菜单路由和模块别名解析页面
 ```
 
-业务开发从 `modules/<domain>` 开始。模块目录只包含该领域自己的页面、状态和接口调用；在 `index.ts` 导出它的菜单 route 与组件。随后把模块加入 `modules/index.ts`，由应用壳统一完成页签、鉴权上下文和平台页面兜底。`App.vue` 不直接导入或判断具体 Todo、订单等业务字段，避免业务增加后把应用壳演变成巨型页面。
+业务开发从 `modules/<domain>` 开始。模块目录只包含该领域自己的页面、状态和接口调用；在 `index.ts` 导出它的菜单路由、模块别名与组件。随后把模块加入 `modules/index.ts`，由应用壳统一完成页签、鉴权上下文和平台页面兜底。`App.vue` 不直接导入或判断具体 Todo、订单等业务字段，避免业务增加后把应用壳演变成巨型页面。
 
 ## 扩展模式
 

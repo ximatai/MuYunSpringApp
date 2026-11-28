@@ -5,6 +5,7 @@ import net.ximatai.muyun.database.core.annotation.Table;
 import net.ximatai.muyun.database.core.builder.ColumnType;
 import net.ximatai.muyun.spring.ability.CacheAbility;
 import net.ximatai.muyun.spring.ability.SoftDeleteAbility;
+import net.ximatai.muyun.spring.ability.TenantActiveScopedAbility;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +25,7 @@ class TodoItemModelTest {
     @Test
     void composesStandardPlatformAbilities() {
         assertThat(SoftDeleteAbility.class).isAssignableFrom(TodoItemService.class);
+        assertThat(TenantActiveScopedAbility.class).isAssignableFrom(TodoItemService.class);
         assertThat(CacheAbility.class).isAssignableFrom(TodoItemService.class);
         assertThat(TodoItemService.MODULE_ALIAS).isEqualTo("demo.todo_item");
     }

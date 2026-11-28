@@ -45,13 +45,15 @@
 
 ### Web 与页面交付
 
-标准静态模块在 `app-<domain>-web` 中使用 `WebSupport`、`CrudWeb` 和 `@PlatformStaticModule` 投影。平台根据 Service 已组合的能力暴露相应的标准动作；需要独立 HTTP 语义时，仍由 Web 模块声明 Controller，并调用领域 Service 完成业务操作。
+标准静态模块在 `app-<domain>-web` 中使用 `StaticModuleWebControllerAdapter`、`CrudWeb` 和 `@PlatformStaticModule` 投影。平台根据 Service 已组合的能力暴露相应的标准动作；需要独立 HTTP 语义时，仍由 Web 模块声明 Controller，并调用领域 Service 完成业务操作。
 
 页面交付还覆盖菜单入口、页面 bootstrap、列表查询、表单保存、附件、查重与引用候选。入口文档：[页面能力](https://github.com/ximatai/MuYunSpring/tree/main/docs/platform/topics/page)。
 
+App 的可选「待办跟进」样板用平台元数据定义 `todoId`，引用静态模块 `demo.todo_item`。Todo Service 使用 `ReferenceAbility`，Web 端提供 `NavigatorReferenceWeb`。同一租户的候选与回显、跨租户引用校验均由平台执行。见 [可选演示](VERIFY.md#可选演示待办跟进)。
+
 ### 身份、租户与权限
 
-当前用户、租户范围、动作权限和数据权限属于默认平台链路。领域 Service 不应通过手写查询条件绕开租户作用域；标准 Web 投影会将请求带入相同的身份与权限上下文。
+当前用户、租户范围、动作权限和数据权限属于默认平台链路。领域 Service 不应通过手写查询条件绕开租户作用域；标准 Web 投影会将请求带入相同的身份与权限上下文。自定义 Todo 页面通过公开 `useTenantScope` 获得与标准页一致的执行租户。
 
 入口文档：[身份与权限](https://github.com/ximatai/MuYunSpring/tree/main/docs/platform/topics/identity-permission)。
 

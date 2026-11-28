@@ -47,12 +47,12 @@ public class TodoItem extends StandardTitledEntity {
 ```java
 // app-demo/.../TodoItemService.java
 @Service
-public class TodoItemService extends AbstractAbilityService<TodoItem>
+public class TodoItemService extends TenantActiveScopedService<TodoItem>
         implements SoftDeleteAbility<TodoItem>, CacheAbility<TodoItem> {
     public static final String MODULE_ALIAS = "demo.todo_item";
 
-    public TodoItemService(TodoItemDao dao) {
-        super(MODULE_ALIAS, TodoItem.class, dao);
+    public TodoItemService(TodoItemDao dao, ActiveTenantVerifier activeTenantVerifier) {
+        super(MODULE_ALIAS, TodoItem.class, dao, activeTenantVerifier);
     }
 }
 ```
@@ -62,28 +62,27 @@ public class TodoItemService extends AbstractAbilityService<TodoItem>
 @RestController
 @PlatformStaticModule(application = TodoApplication.class,
         alias = TodoItemService.MODULE_ALIAS, title = "待办")
+@PlatformMenu(parent = "app.menu.todo.business", title = "待办事项", route = "/app/todo")
+@PlatformMenu(parent = "app.menu.todo.business", title = "待办管理", order = 20)
 @StaticModuleOpenApi
 @RequestMapping("/" + TodoItemService.MODULE_ALIAS)
-public class TodoItemWebController extends WebSupport<TodoItemService>
+public class TodoItemWebController extends StaticModuleWebControllerAdapter<TodoItemService>
         implements CrudWeb<TodoItem, TodoItemService> {
 }
 ```
 
 完整源码见 [TodoItem](app-demo/src/main/java/net/ximatai/muyun/app/demo/TodoItem.java)、[TodoItemService](app-demo/src/main/java/net/ximatai/muyun/app/demo/TodoItemService.java) 和 [TodoItemWebController](app-demo-web/src/main/java/net/ximatai/muyun/app/demo/web/TodoItemWebController.java)。
 
-应用启动并以拥有 `demo.todo_item` 查看权限的用户登录后，在浏览器打开：
+Todo 是租户业务样板，随 App 默认启动。「待办事项」和「待办管理」访问同一模块。平台管理员先创建并选择启用的租户，租户用户在所在租户开通示例应用并获授权后使用。
 
-```text
-http://127.0.0.1:8081/demo.todo_item/openapi
+在平台的 OpenAPI 目录可以查看 Todo 的模型和标准动作。使用已有查看权限的会话调用以下两个端点，分别获取 OpenAPI 3.1.1 文档与列表 schema。
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8081/api/demo.todo_item/openapi
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8081/api/demo.todo_item/query/schema
 ```
 
-该 URL 返回模块的 OpenAPI 3.1.1 文档，可直接看到 Todo 的模型 schema 与可用标准动作。对应的列表 schema URL 是：
-
-```text
-http://127.0.0.1:8081/demo.todo_item/query/schema
-```
-
-两个 URL 都遵循模块查看权限；未登录时返回 `401`，这表示权限链路正常生效。
+可选的「待办跟进」示例展示动态元数据、引用静态待办、发布标准页面和启用审批能力。安装与完整验收见 [验证](docs/VERIFY.md)。
 
 ## 快速运行
 
@@ -106,7 +105,7 @@ http://127.0.0.1:8081/demo.todo_item/query/schema
 ./scripts/dev-local.sh --web-linked
 ```
 
-本地 profile 下，应用监听 `http://127.0.0.1:8081`，前端开发服务监听 `http://127.0.0.1:5174`，PostgreSQL 使用 `127.0.0.1:54322`。它们分别避开框架仓库的 `8080`、`5173` 与 `54321`，可同时运行。Compose 同时使用独立的 `muyunspring-app` 项目、`muyun_spring_app` 数据库和命名卷，不会复用框架开发数据。日志出现应用启动完成即表示装配成功；根路径返回 `404` 属于预期，因为样板没有把业务页面挂在 `/`。
+本地 profile 下，应用在 `http://127.0.0.1:8081/api` 提供 API，前端开发服务监听 `http://127.0.0.1:5174`，PostgreSQL 使用 `127.0.0.1:54322`。它们分别避开框架仓库的 `8080`、`5173` 与 `54321`，可同时运行。Compose 同时使用独立的 `muyunspring-app` 项目、`muyun_spring_app` 数据库和命名卷，不会复用框架开发数据。日志出现应用启动完成即表示装配成功；根路径返回 `404` 属于预期，因为样板没有把业务页面挂在 `/`。
 
 首次运行会创建已忽略的 `.env`。fork 后如果要与其他 App 并行运行，应在其中设置唯一的 Compose 项目名、数据库名、数据卷及 PostgreSQL/后端/前端端口；`dev-local.sh`、Compose、后端和 Vite 代理会使用同一份配置。
 
@@ -139,13 +138,13 @@ muyun:
 ```bash
 ./gradlew test \
   -PmuyunRepository=/path/to/muyun-consumer-repo \
-  -PmuyunSpringVersion=0.26.5-SNAPSHOT
+  -PmuyunSpringVersion=0.26.41-SNAPSHOT
 ```
 
 前端临时联调本地 tarball 时使用：
 
 ```bash
-npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.5.tgz
+npm run install:framework-local --prefix app-web -- /path/to/ximatai-muyun-web-app-0.26.41-SNAPSHOT.tgz
 ```
 
 完整的新增领域、运行配置、框架升级和验证步骤见[开发指南](docs/DEVELOPMENT.md)与[验证说明](docs/VERIFY.md)。需要判断平台已有能力和接入入口时，查看[平台能力索引](docs/PLATFORM_CAPABILITIES.md)。

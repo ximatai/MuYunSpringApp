@@ -1,30 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
-  Workbench,
+  AppWorkbenchShell,
   PlatformAdminOutlet,
   UiButton,
   UiInput,
-  configureModuleContext,
-  createHttpClient,
   createMenuClient,
   createMenuTab,
   createSessionClient,
+  findFirstNavigationMenu,
   getMenuNavigationTarget,
   platformAdminRouteLayouts,
   platformAdminRoutePrefixes,
-  provideWorkbenchNavigation,
-  tabKeyOf,
+  provideCurrentUserContext,
+  provideModuleContextConfig,
 } from "@ximatai/muyun-web-app";
 import type {
-  MenuNavigationTarget,
-  MenuRecord,
-  MenuTab,
-  MenuTreeNode,
-  PageDescriptor,
+  AppWorkbenchNavigation,
   WorkbenchStartupState,
 } from "@ximatai/muyun-web-app";
-import { resolveBusinessModuleView } from "./modules";
+import { businessMenuRoutes, resolveBusinessModuleView } from "./modules";
+import { createAppHttpClient } from "./app/http";
 import {
   authErrorMessage,
   changeOwnPassword,
@@ -37,36 +33,73 @@ import {
   type AuthSession,
 } from "./app/auth/authSession";
 
+const tenantAlias = ref("");
 const username = ref("admin");
 const password = ref("");
 const session = ref<AuthSession>();
 const startup = ref<WorkbenchStartupState>();
-const activeTabKey = ref<string>();
+const location = ref(currentLocation());
 const busy = ref(false);
 const error = ref("");
 const passwordChangeRequired = ref(false);
 const currentPassword = ref("");
 const newPassword = ref("");
 
-const activeDescriptor = computed<PageDescriptor | undefined>(
-  () =>
-    startup.value?.tabs?.find((tab) => tab.key === activeTabKey.value)
-      ?.pageDescriptor,
+const http = computed(() =>
+  createAppHttpClient({
+    token: session.value?.token,
+    onAuthenticationRequired: (cause, token) => {
+      if (!token || token !== session.value?.token) return false;
+      clearLocalSession();
+      error.value = authErrorMessage(cause);
+      return true;
+    },
+  }),
 );
-
-provideWorkbenchNavigation({
-  openPage: openPlatformPage,
-  replacePage: replacePlatformPage,
-});
+const accountContext = computed(() => ({
+  http: http.value,
+  token: session.value?.token,
+}));
+provideModuleContextConfig({ httpFactory: () => http.value });
+provideCurrentUserContext(computed(() => startup.value?.session.currentUser));
 
 onMounted(() => {
+  window.addEventListener("popstate", syncLocation);
   session.value = restoreAuthSession();
-  if (session.value) void loadWorkbench();
+  if (session.value) void run(loadWorkbench);
 });
+
+onBeforeUnmount(() => window.removeEventListener("popstate", syncLocation));
+
+function currentLocation() {
+  const { pathname, search, hash } = window.location;
+  return pathname + search + hash;
+}
+
+function syncLocation() {
+  location.value = currentLocation();
+}
+
+function navigate({ url, mode }: AppWorkbenchNavigation) {
+  if (mode === "push") {
+    window.history.pushState(null, "", url);
+  } else {
+    window.history.replaceState(null, "", url);
+  }
+  syncLocation();
+}
+
+async function loadMenus() {
+  return (await createMenuClient(http.value).mine()).records;
+}
 
 async function signIn() {
   await run(async () => {
-    session.value = await createAuthSession(username.value, password.value);
+    session.value = await createAuthSession(
+      username.value,
+      password.value,
+      tenantAlias.value.trim() || undefined,
+    );
     passwordChangeRequired.value = session.value.passwordChangeRequired;
     if (passwordChangeRequired.value) return;
     await loadWorkbench();
@@ -77,15 +110,12 @@ async function loadWorkbench() {
   const token = session.value?.token;
   if (!token) return;
   try {
-    const http = createHttpClient({ token });
-    configureModuleContext({
-      httpFactory: () => createHttpClient({ token: session.value?.token }),
-    });
-    const [currentUser, menuResponse] = await Promise.all([
-      createSessionClient(http).current(),
-      createMenuClient(http).mine(),
+    const [currentUser, menus] = await Promise.all([
+      createSessionClient(http.value).current(),
+      loadMenus(),
     ]);
-    const firstMenu = firstNavigableMenu(menuResponse.records);
+    if (session.value?.token !== token) return;
+    const firstMenu = findFirstNavigationMenu(menus, resolveOptions);
     const firstTarget = firstMenu
       ? getMenuNavigationTarget(firstMenu)
       : undefined;
@@ -95,11 +125,10 @@ async function loadWorkbench() {
         : undefined;
     startup.value = {
       session: { currentUser },
-      menus: menuResponse.records,
+      menus,
       tabs: firstTab ? [firstTab] : [],
       activeTabKey: firstTab?.key,
     };
-    activeTabKey.value = firstTab?.key;
   } catch (cause) {
     if (isPasswordChangeRequired(cause)) {
       passwordChangeRequired.value = true;
@@ -110,80 +139,12 @@ async function loadWorkbench() {
   }
 }
 
-function selectMenu(menu: MenuRecord, target: MenuNavigationTarget) {
-  if (target.openMode === "window") {
-    const url =
-      target.menuType === "link"
-        ? target.externalUrl
-        : target.menuType === "route"
-          ? target.route
-          : "/";
-    window.open(url, "_blank", "noopener");
-    return;
-  }
-  const tab = createMenuTab(menu, target, resolveOptions) as MenuTab;
-  const tabs = startup.value?.tabs ?? [];
-  const nextTabs = tabs.some((item) => item.key === tab.key)
-    ? tabs
-    : [...tabs, tab];
-  startup.value = { ...startup.value!, tabs: nextTabs, activeTabKey: tab.key };
-  activeTabKey.value = tab.key;
-}
-
-function openPlatformPage(descriptor: PageDescriptor) {
-  const current = startup.value;
-  if (!current) return { created: false };
-  const key = tabKeyOf(descriptor);
-  const tabs = current.tabs ?? [];
-  const existing = tabs.find((tab) => tab.key === key);
-  const nextTabs = existing
-    ? tabs
-    : [
-        ...tabs,
-        {
-          key,
-          title: descriptor.title ?? "平台页面",
-          pageDescriptor: descriptor,
-          closable: true,
-        },
-      ];
-  startup.value = { ...current, tabs: nextTabs, activeTabKey: key };
-  activeTabKey.value = key;
-  return { created: !existing };
-}
-
-function replacePlatformPage(pageKey: string, descriptor: PageDescriptor) {
-  const current = startup.value;
-  if (!current) return;
-  startup.value = {
-    ...current,
-    tabs: (current.tabs ?? []).map((tab) =>
-      tab.key === pageKey
-        ? {
-            ...tab,
-            title: descriptor.title ?? tab.title,
-            pageDescriptor: descriptor,
-          }
-        : tab,
-    ),
-  };
-}
-
-function closeTab(key: string) {
-  if (!startup.value) return;
-  const tabs = startup.value.tabs?.filter((tab) => tab.key !== key) ?? [];
-  const nextActive =
-    activeTabKey.value === key ? tabs.at(-1)?.key : activeTabKey.value;
-  startup.value = { ...startup.value, tabs, activeTabKey: nextActive };
-  activeTabKey.value = nextActive;
-}
-
 function clearLocalSession() {
   clearAuthSession();
   session.value = undefined;
   startup.value = undefined;
-  activeTabKey.value = undefined;
   passwordChangeRequired.value = false;
+  password.value = "";
   currentPassword.value = "";
   newPassword.value = "";
 }
@@ -219,22 +180,11 @@ async function run(action: () => Promise<void>) {
   }
 }
 
-function firstNavigableMenu(nodes: MenuTreeNode[]): MenuRecord | undefined {
-  for (const node of nodes) {
-    if (getMenuNavigationTarget(node.record)?.openMode === "tab")
-      return node.record;
-    const child = firstNavigableMenu(node.children);
-    if (child) return child;
-  }
-}
-
 const resolveOptions = {
-  businessRoutePrefixes: ["/app", ...platformAdminRoutePrefixes],
+  businessMenuRoutes,
+  businessRoutePrefixes: platformAdminRoutePrefixes,
   businessRouteLayouts: platformAdminRouteLayouts,
 };
-const activeBusinessModule = computed(() =>
-  resolveBusinessModuleView(activeDescriptor.value),
-);
 </script>
 
 <template>
@@ -267,6 +217,10 @@ const activeBusinessModule = computed(() =>
       <p>MuYunSpringApp</p>
       <h1>应用工作台</h1>
       <UiInput
+        v-model:value="tenantAlias"
+        placeholder="租户别名（平台账号留空）"
+      />
+      <UiInput
         v-model:value="username"
         autocomplete="username"
         placeholder="用户名"
@@ -284,23 +238,35 @@ const activeBusinessModule = computed(() =>
       <span v-if="error" class="error">{{ error }}</span>
     </form>
   </main>
-  <Workbench
-    v-else
-    :startup="startup"
+  <AppWorkbenchShell
+    v-else-if="startup"
+    v-model:startup="startup"
+    :location="location"
+    :resolve-options="resolveOptions"
+    :load-menus="loadMenus"
     :loading="busy"
     :error="error || undefined"
-    :active-tab-key="activeTabKey"
-    @select-menu="selectMenu"
-    @change-tab="activeTabKey = $event"
-    @close-tab="closeTab"
-    @user-command="$event === 'logout' ? void logout() : undefined"
+    @navigate="navigate"
+    @retry-load="run(loadWorkbench)"
+    :account-context="accountContext"
+    :account-menu="{ hiddenCommands: ['themeSkin'] }"
+    @logout="logout"
   >
     <template #default="{ pageDescriptor }">
       <component
-        v-if="activeBusinessModule"
-        :is="activeBusinessModule.component"
+        v-if="resolveBusinessModuleView(pageDescriptor)"
+        :is="resolveBusinessModuleView(pageDescriptor)?.component"
       />
       <PlatformAdminOutlet v-else :descriptor="pageDescriptor" />
     </template>
-  </Workbench>
+  </AppWorkbenchShell>
+  <main v-else class="login-page">
+    <div class="login-panel">
+      <span v-if="error" class="error">{{ error }}</span>
+      <UiButton v-if="error" :loading="busy" @click="run(loadWorkbench)"
+        >重试</UiButton
+      >
+      <span v-else>正在加载工作台…</span>
+    </div>
+  </main>
 </template>

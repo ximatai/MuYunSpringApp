@@ -3,7 +3,6 @@ package net.ximatai.muyun.app.configuration;
 import net.ximatai.muyun.spring.platform.initialdata.InitialDataDeclaration;
 import net.ximatai.muyun.spring.platform.initialdata.InitialDataDeclarationProvider;
 import net.ximatai.muyun.spring.platform.menu.Menu;
-import net.ximatai.muyun.spring.platform.menu.MenuOpenMode;
 import net.ximatai.muyun.spring.platform.menu.MenuSchemeService;
 import net.ximatai.muyun.spring.platform.menu.MenuService;
 import net.ximatai.muyun.spring.ability.TreeAbility;
@@ -12,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
-/** App-owned menu composition; both entries retain the Todo module permission context. */
+/** Supplies the menu containers used by the Todo module's two entries. */
 @Configuration(proxyBeanMethods = false)
 public class TodoMenuConfiguration {
     @Bean
@@ -32,8 +31,7 @@ public class TodoMenuConfiguration {
             public List<InitialDataDeclaration<?>> declarations() {
                 return List.of(
                         InitialDataDeclaration.reconcileManaged(menuService, rootMenu()),
-                        InitialDataDeclaration.reconcileManaged(menuService, todoGroupMenu()),
-                        InitialDataDeclaration.reconcileManaged(menuService, todoRouteMenu())
+                        InitialDataDeclaration.reconcileManaged(menuService, todoGroupMenu())
                 );
             }
         };
@@ -47,20 +45,6 @@ public class TodoMenuConfiguration {
         menu.setTitle("Todo 示例");
         menu.setEnabled(true);
         menu.setSortOrder(100);
-        return menu;
-    }
-
-    private Menu todoRouteMenu() {
-        Menu menu = new Menu();
-        menu.setId("app.menu.todo.board");
-        menu.setSchemeId(MenuSchemeService.ADMIN_SCHEME_ID);
-        menu.setParentId("app.menu.todo.business");
-        menu.setTitle("待办事项");
-        menu.setModuleAlias("demo.todo_item");
-        menu.setRoute("/app/todo");
-        menu.setOpenMode(MenuOpenMode.TAB);
-        menu.setEnabled(true);
-        menu.setSortOrder(10);
         return menu;
     }
 

@@ -31,7 +31,7 @@
 ./scripts/dev-local.sh --web
 ```
 
-登录 `.env` 中 `MUYUN_APP_WEB_PORT` 对应的地址（默认 `http://127.0.0.1:5174/`）后，确认平台菜单和 Todo 示例均可进入。初始化管理员为 `admin`，密码由根目录 ignored 的 `application-local.yml` 中 `muyun.initial-admin.initial-password` 决定。更多运行与验证说明见 [开发指南](DEVELOPMENT.md) 和 [验证说明](VERIFY.md)。
+登录 `.env` 中 `MUYUN_APP_WEB_PORT` 对应的地址（默认 `http://127.0.0.1:5174/`）后，先通过租户管理创建并启用一个本地租户。打开「待办事项」和「待办管理」，为各页面选择该租户后验证读写。初始化管理员为 `admin`，密码由根目录 ignored 的 `application-local.yml` 中 `muyun.initial-admin.initial-password` 决定。可通过平台配置安装「待办跟进」示例，体验动态元数据引用静态 Todo。更多运行与验证说明见 [开发指南](DEVELOPMENT.md) 和 [验证说明](VERIFY.md)。
 
 ## 3. 用新领域替代 Demo
 
@@ -43,8 +43,8 @@ app-<domain>-web   标准 HTTP 投影、独立接口与 Web 测试
 ```
 
 1. 在 `settings.gradle.kts` 注册两个模块。
-2. 参考 Todo 创建模型、`BaseDao` 与继承 `AbstractAbilityService` 的 Service；只组合实际需要的 Ability。
-3. 在 `app-<domain>-web` 使用 `WebSupport`、`CrudWeb`、`@PlatformStaticModule` 和 `StaticModuleUiContributor` 声明标准管理页。
+2. 参考 Todo 创建模型、`BaseDao` 与继承 `TenantActiveScopedService` 的租户业务 Service。按业务需求组合其余 Ability。
+3. 在 `app-<domain>-web` 使用 `StaticModuleWebControllerAdapter`、`CrudWeb`、`@PlatformStaticModule` 和 `StaticModuleUiContributor` 声明标准管理页。
 4. 在 `app-boot` 仅添加该 Web 模块依赖；不把 Controller、Service 或 Repository 放进宿主。
 5. 需要自定义应用体验时，在 `app-web/src/modules/<domain>/` 添加页面、请求 client 和模块注册；标准管理页继续由平台工作台交付，不在 App 重写列表和抽屉。
 

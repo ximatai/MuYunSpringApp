@@ -1,12 +1,12 @@
 import {
   createAuthClient,
-  createHttpClient,
   normalizeError,
   userFacingErrorMessage,
 } from "@ximatai/muyun-web-app";
+import { createAppHttpClient } from "../http";
 
 const tokenKey = "muyun.app.token";
-const authClient = createAuthClient(createHttpClient());
+const authClient = createAuthClient(createAppHttpClient());
 
 export interface AuthSession {
   token: string;
@@ -21,18 +21,15 @@ export function restoreAuthSession(): AuthSession | undefined {
 export async function signIn(
   username: string,
   password: string,
+  tenantId?: string,
 ): Promise<AuthSession> {
-  const result = await authClient.login({ username, password });
+  const result = await authClient.login({ username, password, tenantId });
   const session = {
     token: result.token,
     passwordChangeRequired: result.passwordChangeRequired === true,
   };
   localStorage.setItem(tokenKey, session.token);
   return session;
-}
-
-export function authorizationOf(session: AuthSession) {
-  return `Bearer ${session.token}`;
 }
 
 export async function changeOwnPassword(
@@ -47,19 +44,8 @@ export async function changeOwnPassword(
   clearAuthSession();
 }
 
-/**
- * Ends the server-side session when possible, while always making the local
- * browser session unusable. This is deliberately separate from expiry cleanup:
- * an expired token cannot be revoked and should not turn logout into an error.
- */
 export async function signOut(session?: AuthSession) {
-  try {
-    if (session) {
-      await authClient.logout(session.token);
-    }
-  } finally {
-    clearAuthSession();
-  }
+  if (session) await authClient.logout(session.token);
 }
 
 export function clearAuthSession() {
